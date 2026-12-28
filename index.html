@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sprite Atlas Packer &amp; Slicer — Free Browser Tool</title>
+  <meta name="description" content="Free client-side HTML5 Canvas sprite sheet packer & slicer. Drag PNGs to export atlas.png, Phaser/Pixi JSON, and Godot .tres snippets. Zero uploads." />
+  <style>
+    :root { --bg:#0a0e17; --panel:#131b2c; --line:#25334f; --txt:#eff4ff; --muted:#95a7cb; --acc:#f5b83d; --acc2:#44d9e6; --ok:#3ad29f; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:radial-gradient(circle at top,#18243f 0%,var(--bg) 52%); color:var(--txt); min-height:100vh; padding:22px 16px 48px; }
+    .wrap { max-width:1100px; margin:0 auto; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
+    h1 { margin:0; font-size:24px; }
+    .sub { color:var(--muted); font-size:13px; }
+    .tabs { display:flex; gap:8px; }
+    .tab { padding:9px 15px; border-radius:9px; border:1px solid var(--line); background:#11192a; color:var(--muted); font-weight:700; cursor:pointer; }
+    .tab.active { background:var(--acc); color:#10141c; border-color:var(--acc); }
+    .grid { display:grid; grid-template-columns:300px 1fr; gap:16px; }
+    @media (max-width:820px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .drop { border:2px dashed #35507c; border-radius:12px; padding:20px 14px; text-align:center; color:var(--muted); font-size:13px; cursor:pointer; background:#0d1422; margin-bottom:12px; }
+    .drop:hover, .drop.over { border-color:var(--acc2); color:var(--txt); }
+    label { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+    input[type=number] { width:100%; padding:7px 9px; border-radius:8px; border:1px solid var(--line); background:#0d1422; color:var(--txt); }
+    .btn { width:100%; margin-top:8px; padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:#1b2844; color:var(--txt); font-weight:700; cursor:pointer; font-size:13px; }
+    .btn.gold { background:var(--acc); color:#10141c; border-color:var(--acc); }
+    .btn.ok { background:var(--ok); color:#071510; border-color:var(--ok); }
+    .btn:hover { filter:brightness(1.08); }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .row .btn { flex:1; margin-top:0; min-width:130px; }
+    .canvas-box { background:repeating-conic-gradient(#121826 0% 25%, #0b101b 0% 50%) 50% / 16px 16px; border:1px solid var(--line); border-radius:12px; padding:12px; overflow:auto; min-height:300px; display:flex; align-items:center; justify-content:center; }
+    canvas { image-rendering:pixelated; max-width:100%; height:auto; border:1px solid rgba(68,217,230,.35); }
+    pre { background:#090d16; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:11.5px; color:#b8d0f8; max-height:170px; overflow:auto; margin:12px 0 0; }
+    .hidden { display:none !important; }
+    .upsell { margin-top:18px; padding:14px 16px; border-radius:12px; background:#142038; border:1px solid rgba(245,184,61,.45); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; font-size:13px; }
+    .upsell a { background:var(--acc); color:#10141c; font-weight:800; padding:8px 14px; border-radius:8px; text-decoration:none; margin-left:6px; }
+    .upsell a.sec { background:#1b2844; color:var(--txt); border:1px solid var(--line); }
+    footer { margin-top:16px; text-align:center; font-size:12px; color:var(--muted); }
+    footer a { color:var(--acc2); text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Sprite Atlas Packer &amp; Slicer</h1>
+        <div class="sub">100% client-side HTML5 Canvas tool · Never uploads your files · Export PNG, JSON &amp; Godot .tres</div>
+      </div>
+      <div class="tabs">
+        <button class="tab active" id="tPack">Pack Atlas</button>
+        <button class="tab" id="tSlice">Slice Sheet</button>
+      </div>
+    </header>
+
+    <div id="packView" class="grid">
+      <div class="card">
+        <div class="drop" id="packDrop">Drop PNG sprites here<br/><small>or click to choose files</small><input id="packFiles" type="file" accept="image/*" multiple hidden /></div>
+        <button class="btn ok" id="loadSamples">Load 6 Built-in Free RPG Samples</button>
+        <label>Columns <span id="pCount">0 sprites</span></label>
+        <input id="cols" type="number" min="1" max="32" value="3" />
+        <label>Padding (px)</label>
+        <input id="pad" type="number" min="0" max="32" value="2" />
+        <div class="row">
+          <button class="btn gold" id="dlPng">Download atlas.png</button>
+          <button class="btn" id="dlJson">Download atlas.json</button>
+        </div>
+        <button class="btn" id="copyTres">Copy Godot .tres Snippet</button>
+        <button class="btn" id="clearPack">Clear</button>
+      </div>
+      <div class="card">
+        <div class="canvas-box"><canvas id="packCv" width="256" height="128"></canvas></div>
+        <pre id="metaOut">// Add PNGs or click "Load 6 Built-in Free RPG Samples" to generate atlas metadata.</pre>
+      </div>
+    </div>
+
+    <div id="sliceView" class="grid hidden">
+      <div class="card">
+        <div class="drop" id="sliceDrop">Drop a sprite sheet PNG here<br/><small>or click to choose file</small><input id="sliceFile" type="file" accept="image/*" hidden /></div>
+        <label>Tile Width (px)</label>
+        <input id="tw" type="number" min="4" max="512" value="32" />
+        <label>Tile Height (px)</label>
+        <input id="th" type="number" min="4" max="512" value="32" />
+        <button class="btn gold" id="dlFrames">Download First 12 Frames (.PNG)</button>
+        <div class="sub" id="sliceInfo" style="margin-top:10px;">No sheet loaded.</div>
+      </div>
+      <div class="card">
+        <div class="canvas-box"><canvas id="sliceCv" width="256" height="128"></canvas></div>
+      </div>
+    </div>
+
+    <div class="upsell">
+      <div><strong>Need 1,600+ crisp 2D tiles, icons, UI &amp; battlers?</strong> Try our free sample repo or grab the complete kit.</div>
+      <div>
+        <a class="sec" href="https://17291856.github.io/indie-game-asset-hub/">Asset Hub &amp; Demos</a>
+        <a href="https://8930506382858.gumroad.com/l/complete-2d-rpg-ui-mega-kit">2D Mega Kit ($16.99)</a>
+      </div>
+    </div>
+    <footer>MIT License · Transparency / AI Disclosure: Tool code drafted with AI assistance and verified locally. · <a href="https://github.com/17291856/sprite-atlas-packer">GitHub Source</a></footer>
+  </div>
+
+  <script>
+    const SAMPLE_BASE = "https://raw.githubusercontent.com/17291856/free-2d-rpg-tilesets-icons-ui/main/assets/";
+    const SAMPLES = [
+      ["Knight_Emerald.png", "rpg-battlers/Knight_Emerald.png"],
+      ["Slime_Crimson.png", "rpg-battlers/Slime_Crimson.png"],
+      ["Goblin_Crimson.png", "rpg-battlers/Goblin_Crimson.png"],
+      ["Dragon_Crimson.png", "rpg-battlers/Dragon_Crimson.png"],
+      ["Grass_Meadow_01.png", "rpg-tileset-2d/Grass_Meadow_01.png"],
+      ["Roads_Cobble_01.png", "rpg-tileset-2d/Roads_Cobble_01.png"]
+    ];
+    let sprites = [], lastMeta = {}, lastTres = "";
+    const packCv = document.getElementById("packCv"), pCtx = packCv.getContext("2d");
+
+    function renderPack() {
+      pCount.textContent = `${sprites.length} sprites`;
+      if (!sprites.length) { packCv.width = 256; packCv.height = 128; metaOut.textContent = "// No sprites loaded."; return; }
+      const c = Math.max(1, +cols.value || 1), p = Math.max(0, +pad.value || 0);
+      const cellW = Math.max(...sprites.map((s) => s.img.naturalWidth || s.img.width));
+      const cellH = Math.max(...sprites.map((s) => s.img.naturalHeight || s.img.height));
+      const rows = Math.ceil(sprites.length / c);
+      packCv.width = c * cellW + (c + 1) * p;
+      packCv.height = rows * cellH + (rows + 1) * p;
+      pCtx.imageSmoothingEnabled = false;
+      pCtx.clearRect(0, 0, packCv.width, packCv.height);
+      const frames = {};
+      sprites.forEach((s, i) => {
+        const cx = i % c, ry = Math.floor(i / c);
+        const w = s.img.naturalWidth || s.img.width, h = s.img.naturalHeight || s.img.height;
+        const x = p + cx * (cellW + p), y = p + ry * (cellH + p);
+        pCtx.drawImage(s.img, x, y, w, h);
+        frames[s.name] = { frame: { x, y, w, h }, rotated: false, trimmed: false, sourceSize: { w, h } };
+      });
+      lastMeta = { frames, meta: { app: "sprite-atlas-packer", size: { w: packCv.width, h: packCv.height }, format: "RGBA8888" } };
+      lastTres = sprites.map((s) => {
+        const f = frames[s.name].frame;
+        return `# ${s.name}\n[sub_resource type="AtlasTexture" id="${s.name.replace(/[^a-z0-9]/gi, '_')}"]\nregion = Rect2(${f.x}, ${f.y}, ${f.w}, ${f.h})`;
+      }).join("\n\n");
+      metaOut.textContent = JSON.stringify(lastMeta, null, 2);
+    }
+
+    function addFiles(fileList) {
+      Array.from(fileList).forEach((file) => {
+        const img = new Image();
+        img.onload = () => { sprites.push({ name: file.name, img }); renderPack(); };
+        img.src = URL.createObjectURL(file);
+      });
+    }
+    packDrop.onclick = () => packFiles.click();
+    packFiles.onchange = (e) => addFiles(e.target.files);
+    packDrop.ondragover = (e) => { e.preventDefault(); packDrop.classList.add("over"); };
+    packDrop.ondragleave = () => packDrop.classList.remove("over");
+    packDrop.ondrop = (e) => { e.preventDefault(); packDrop.classList.remove("over"); addFiles(e.dataTransfer.files); };
+    cols.oninput = renderPack; pad.oninput = renderPack;
+    clearPack.onclick = () => { sprites = []; renderPack(); };
+    loadSamples.onclick = () => {
+      sprites = [];
+      let left = SAMPLES.length;
+      SAMPLES.forEach(([nm, path]) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => { sprites.push({ name: nm, img: im }); if (--left === 0) renderPack(); };
+        im.onerror = () => { if (--left === 0) renderPack(); };
+        im.src = SAMPLE_BASE + path;
+      });
+    };
+    dlPng.onclick = () => { if (!sprites.length) return; const a = document.createElement("a"); a.href = packCv.toDataURL("image/png"); a.download = "atlas.png"; a.click(); };
+    dlJson.onclick = () => { if (!sprites.length) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(lastMeta, null, 2)], { type: "application/json" })); a.download = "atlas.json"; a.click(); };
+    copyTres.onclick = () => { if (!lastTres) return; navigator.clipboard?.writeText(lastTres); copyTres.textContent = "Copied .tres!"; setTimeout(() => copyTres.textContent = "Copy Godot .tres Snippet", 1400); };
+
+    // Slice Mode
+    let sheetImg = null;
+    const sCv = document.getElementById("sliceCv"), sCtx = sCv.getContext("2d");
+    function renderSlice() {
+      if (!sheetImg) return;
+      const w = Math.max(4, +tw.value || 32), h = Math.max(4, +th.value || 32);
+      sCv.width = sheetImg.naturalWidth; sCv.height = sheetImg.naturalHeight;
+      sCtx.imageSmoothingEnabled = false;
+      sCtx.drawImage(sheetImg, 0, 0);
+      sCtx.strokeStyle = "rgba(68,217,230,0.9)"; sCtx.lineWidth = 1;
+      for (let x = 0; x <= sCv.width; x += w) { sCtx.beginPath(); sCtx.moveTo(x + .5, 0); sCtx.lineTo(x + .5, sCv.height); sCtx.stroke(); }
+      for (let y = 0; y <= sCv.height; y += h) { sCtx.beginPath(); sCtx.moveTo(0, y + .5); sCtx.lineTo(sCv.width, y + .5); sCtx.stroke(); }
+      const nc = Math.floor(sCv.width / w), nr = Math.floor(sCv.height / h);
+      sliceInfo.textContent = `${sCv.width}x${sCv.height}px → ${nc} × ${nr} = ${nc * nr} frames (${w}x${h}px)`;
+    }
+    const loadSheet = (f) => { const im = new Image(); im.onload = () => { sheetImg = im; renderSlice(); }; im.src = URL.createObjectURL(f); };
+    sliceDrop.onclick = () => sliceFile.click();
+    sliceFile.onchange = (e) => e.target.files[0] && loadSheet(e.target.files[0]);
+    sliceDrop.ondragover = (e) => { e.preventDefault(); sliceDrop.classList.add("over"); };
+    sliceDrop.ondragleave = () => sliceDrop.classList.remove("over");
+    sliceDrop.ondrop = (e) => { e.preventDefault(); sliceDrop.classList.remove("over"); e.dataTransfer.files[0] && loadSheet(e.dataTransfer.files[0]); };
+    tw.oninput = renderSlice; th.oninput = renderSlice;
+    dlFrames.onclick = () => {
+      if (!sheetImg) return;
+      const w = Math.max(4, +tw.value || 32), h = Math.max(4, +th.value || 32);
+      const nc = Math.floor(sheetImg.naturalWidth / w), nr = Math.floor(sheetImg.naturalHeight / h);
+      const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h;
+      const tc = tmp.getContext("2d"); let n = 0;
+      for (let r = 0; r < nr && n < 12; r++) for (let c = 0; c < nc && n < 12; c++) {
+        tc.clearRect(0, 0, w, h); tc.drawImage(sheetImg, c * w, r * h, w, h, 0, 0, w, h);
+        const a = document.createElement("a"); a.href = tmp.toDataURL("image/png"); a.download = `frame_${n}.png`; a.click(); n++;
+      }
+    };
+    tPack.onclick = () => { tPack.classList.add("active"); tSlice.classList.remove("active"); packView.classList.remove("hidden"); sliceView.classList.add("hidden"); };
+    tSlice.onclick = () => { tSlice.classList.add("active"); tPack.classList.remove("active"); sliceView.classList.remove("hidden"); packView.classList.add("hidden"); };
+  </script>
+</body>
+</html>
